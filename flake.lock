@@ -38,6 +38,26 @@
         "type": "github"
       }
     },
+    "home-manager": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798822959,
+        "narHash": "sha256-tpjTkpqqz2Ycv+to7TDnCtRO4O4UtjpN5cqQ5/bnE6k=",
+        "owner": "nix-community",
+        "repo": "home-manager",
+        "rev": "4b19d9a87173599cbc6fe1b58d6ca4515d93fdd5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "home-manager",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1798263493,
@@ -81,11 +101,29 @@
           "repo-kit",
           "flake-parts"
         ],
+        "home-manager": "home-manager",
         "nixpkgs": [
           "repo-kit",
           "nixpkgs"
         ],
-        "repo-kit": "repo-kit"
+        "repo-kit": "repo-kit",
+        "trash-guides": "trash-guides"
+      }
+    },
+    "trash-guides": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798762983,
+        "narHash": "sha256-w7c27N90xopBYMDaokpn7KppamWcB9qarscaP+4W+9Q=",
+        "owner": "TRaSH-Guides",
+        "repo": "Guides",
+        "rev": "64dbf10fe1fd52f6ce30e9ea7b2e7425988cb282",
+        "type": "github"
+      },
+      "original": {
+        "owner": "TRaSH-Guides",
+        "repo": "Guides",
+        "type": "github"
       }
     },
     "treefmt-nix": {

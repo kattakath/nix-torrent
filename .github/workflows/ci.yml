@@ -24,6 +24,10 @@ jobs:
 
   flake-check:
     uses: kattakath/.github/.github/workflows/nix-flake-check.yml@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
+    with:
+      # The role checks are darwin-only (launchd agents); their assertions run at evaluation, so
+      # this all-systems evaluation is what exercises them on the linux legs.
+      all-systems-eval: true
 
   gate:
     if: ${{ !cancelled() }}
@@ -40,3 +44,26 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           expect: '{"gitleaks": true, "flake-check": true}'
+
+  # `stable` is the last green main: consumers pin github:kattakath/nix-torrent/stable.
+  # `!cancelled()` plus an explicit result, not the implicit success() (the reusable's header).
+  promote-stable:
+    if: ${{ !cancelled() && needs.gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [gate]
+    uses: kattakath/.github/.github/workflows/promote-stable.yml@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
+    with:
+      client-id: ${{ vars.CI_BOT_CLIENT_ID }}
+    secrets:
+      app-private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
+
+  # Rings nix-config's lego-bump receiver once `stable` has moved, so the bump locks the new
+  # stable, never the old one.
+  lego-dispatch:
+    if: ${{ !cancelled() && needs.promote-stable.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [gate, promote-stable]
+    uses: kattakath/.github/.github/workflows/lego-dispatch.yml@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
+    with:
+      client-id: ${{ vars.CI_BOT_CLIENT_ID }}
+      input-name: nix-torrent
+    secrets:
+      app-private-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}
