@@ -24,7 +24,8 @@ cannot learn from the code. README.md says what the repository is.
   `nix flake update plugin-lib` and copy (`plugin-lib-parity`). Bump the plugin's version on
   every plugin change.
 - The ping key reaches only `PING_KEY`, through `pingKeyWrapper`: never argv, a file, a log or
-  the store.
+  the store. Only runitor holds it: the heartbeat runs the job under `env -u PING_KEY`
+  (`packages/torrent-policy-heartbeat.nix`; `torrent-policy-heartbeat-env` goes red without it).
 - The app version assertions in `modules/home/server.nix` pin what `torrent-leak-proof`
   measured. Re-run it over a cold start before changing one.
 

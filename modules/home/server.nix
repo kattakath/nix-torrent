@@ -152,16 +152,11 @@ let
   # this binding against fleet.heartbeats). Only the AGENT is wrapped: the plugin's
   # `policy dry-run` calls torrent-policy-run directly and must not ping.
   slug = "torrent-policy";
-  heartbeatRun = pkgs.writeShellApplication {
-    name = "torrent-policy-heartbeat";
-    runtimeInputs = [ pkgs.runitor ];
-    text = ''
-      # The ping key arrives only through `secret exec`'s environment, never argv.
-      # -no-output-in-ping: qbit_manage's output names torrents, which must not leave the
-      # Mac; launchd's log (torrent-policy.log) keeps it.
-      exec ${cfg.pingKeyWrapper} \
-        runitor -slug "${slug}" -on-nonzero-exit fail -no-output-in-ping -- ${lib.getExe' policy "torrent-policy-run"} "$@"
-    '';
+  # The key reaches runitor only, never the job (packages/torrent-policy-heartbeat.nix says why).
+  heartbeatRun = pkgs.callPackage ../../packages/torrent-policy-heartbeat.nix {
+    inherit (cfg) pingKeyWrapper;
+    inherit slug;
+    policyRun = lib.getExe' policy "torrent-policy-run";
   };
 
   prowlarrRun = pkgs.writeShellApplication {

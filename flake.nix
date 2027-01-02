@@ -110,6 +110,8 @@
               # The scripts' own tests, as nix-config ran them before the lift.
               torrent-policy-render = py "torrent-policy-render" "${./packages/torrent-policy-render-test.py} ${./packages/torrent-policy-render.py}";
               torrent-library-setup = py "torrent-library-setup" "${./packages/torrent-library-setup-test.py} ${./packages/torrent-library-setup.py} ${./packages/torrent-stack-check.py}";
+              # The policy agent's heartbeat: runitor gets the ping key, the job never does.
+              torrent-policy-heartbeat-env = import ./checks/heartbeat.nix { inherit lib pkgs; };
               # The torrent-ops plugin (checks/torrent-ops.nix says what each one holds).
               torrent-ops-cases = torrentOps.cases;
               torrent-ops-on-path = torrentOps.on-path;
