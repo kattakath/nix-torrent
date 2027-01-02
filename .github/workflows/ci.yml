@@ -29,9 +29,14 @@ jobs:
       # this all-systems evaluation is what exercises them on the linux legs.
       all-systems-eval: true
 
+  # The plugin checks a Nix sandbox cannot run: `claude plugin validate` at the pinned CLI, and
+  # every changed plugin's version must rise (shape and deps run in flake-check, lib.pluginChecks).
+  plugin-ci:
+    uses: kattakath/.github/.github/workflows/plugin-ci.yml@0815edcf3dfb1810e46ad5aeae858f6f6f335129 # v1.7.1
+
   gate:
     if: ${{ !cancelled() }}
-    needs: [gitleaks, flake-check]
+    needs: [gitleaks, flake-check, plugin-ci]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -43,7 +48,7 @@ jobs:
         uses: kattakath/.github/actions/gate@babb91de1264dbeb47906db67f8fc7879632645c # v1.6.0
         with:
           needs: ${{ toJSON(needs) }}
-          expect: '{"gitleaks": true, "flake-check": true}'
+          expect: '{"gitleaks": true, "flake-check": true, "plugin-ci": true}'
 
   # `stable` is the last green main: consumers pin github:kattakath/nix-torrent/stable.
   # `!cancelled()` plus an explicit result, not the implicit success() (the reusable's header).
