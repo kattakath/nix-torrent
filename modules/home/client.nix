@@ -1,7 +1,7 @@
 # The torrent-ops plugin's Nix side: its CLI on PATH and a seeded ~/.config/torrent-ops/config.json.
 #
 # The CLI, guard hook and skills are the `torrent-ops` plugin at `services.torrent.client.pluginDir`
-# (set by glue, modules/home/torrent.nix). This module only holds what nix-config knows and the plugin
+# (this lego's plugins/torrent-ops by default). This module only holds what nix-config knows and the plugin
 # cannot: the loopback URLs from `services.torrent.server`'s port options, the ini and Prowlarr
 # config.xml paths, and the policy file's operator-side symlink. Everything else stays at the
 # schema default (output.maxRows included), so the plugin can still change a default for this Mac.
@@ -74,7 +74,10 @@ in
     enable = lib.mkEnableOption "the torrent-ops CLI on PATH and its schema-seeded config.json";
     pluginDir = lib.mkOption {
       type = lib.types.str;
-      description = "The torrent-ops plugin tree the CLI wrapper runs and the seeded config is validated against (a store path). Glue sets it; after the nix-torrent lift it is that lego's marketplace.";
+      # An option default, not a mkDefault in config: a consumer's mkDefault still wins.
+      default = "${pkgs.callPackage ../../packages/marketplace.nix { }}/plugins/torrent-ops";
+      defaultText = lib.literalExpression ''"''${nix-torrent.packages.''${system}.marketplace}/plugins/torrent-ops"'';
+      description = "The torrent-ops plugin tree the CLI wrapper runs and the seeded config is validated against (a store path). Defaults to this lego's own marketplace, the tree a consumer registers with Claude Code.";
     };
   };
 

@@ -27,8 +27,7 @@ let
       };
       library.trashGuides = "${trash-guides}";
     };
-    # A fixture plugin tree: the client role's CLI wrapper only needs a path.
-    services.torrent.client.pluginDir = "${pkgs.emptyDirectory}";
+    # services.torrent.client.pluginDir stays at its default, this lego's own plugin tree.
   };
   # The server role asserts the app versions torrent-leak-proof measured, and this flake's
   # nixpkgs can run ahead of the consumer's. These checks prove the module's wiring, not the leak
@@ -82,12 +81,11 @@ let
     services.torrent.server.library.enable = true;
     services.torrent.client.enable = r.client;
   };
-  on = pick (
-    hmWith (roles {
-      server = true;
-      client = true;
-    })
-  );
+  onHome = hmWith (roles {
+    server = true;
+    client = true;
+  });
+  on = pick onHome;
   off = pick (
     hmWith (roles {
       server = false;
@@ -103,6 +101,9 @@ let
   total = s: lib.length (s.agents ++ s.packages ++ s.configs);
 in
 {
+  # Both roles on, as a home-manager config: checks/torrent-ops.nix reads the client's seed from it.
+  inherit onHome;
+
   # Both roles on: every agent, and each role's own contribution, so the off switch cannot pass
   # vacuously and neither role can go missing behind the other.
   module =

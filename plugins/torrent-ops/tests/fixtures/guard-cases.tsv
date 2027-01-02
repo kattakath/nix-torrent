@@ -1,0 +1,173 @@
+# want<TAB>name<TAB>tool<TAB>tool_input (JSON; @HOME@ = the runner's temp HOME)
+# Golden cases for scripts/guard.js. deny = exit 2 + "torrent-ops guard:" on stderr, empty stdout;
+# ask = exit 0, stdout JSON permissionDecision "ask", empty stderr; allow = exit 0, no output.
+# Defaults: qBittorrent http://127.0.0.1:8080, Prowlarr http://127.0.0.1:9696,
+# ini ~/.config/qBittorrent/qBittorrent.ini. Synthetic only: hosts are loopback or *.example.invalid.
+# --- brief cases (Task 7 Step 1)
+deny	brief: curl Prowlarr search	Bash	{"command":"curl -s http://127.0.0.1:9696/api/v1/search"}
+deny	brief: bash -c curl initialize.json	Bash	{"command":"bash -c \"curl 127.0.0.1:9696/initialize.json\""}
+deny	brief: curl setPreferences	Bash	{"command":"curl -d json=... 127.0.0.1:8080/api/v2/app/setPreferences"}
+deny	brief: redirect onto the ini	Bash	{"command":"echo x > ~/.config/qBittorrent/qBittorrent.ini"}
+deny	brief: Edit on the ini	Edit	{"file_path":"~/.config/qBittorrent/qBittorrent.ini","old_string":"a","new_string":"b"}
+ask	brief: torrent-ops remove	Bash	{"command":"torrent-ops remove abcd1234"}
+allow	brief: torrent-ops status	Bash	{"command":"torrent-ops status"}
+allow	brief: curl elsewhere	Bash	{"command":"curl https://example.invalid"}
+allow	brief: secret --help (stranger smoke)	Bash	{"command":"secret --help"}
+# --- 1. raw HTTP to the configured host:port
+deny	1: curl qBittorrent no scheme	Bash	{"command":"curl 127.0.0.1:8080/api/v2/app/version"}
+deny	1: curl localhost	Bash	{"command":"curl -fsS http://localhost:8080/api/v2/torrents/info"}
+deny	1: curl [::1]	Bash	{"command":"curl 'http://[::1]:9696/api/v1/indexer'"}
+deny	1: curl 0.0.0.0	Bash	{"command":"curl 0.0.0.0:8080/api/v2/app/version"}
+deny	1: wget	Bash	{"command":"wget -qO- http://127.0.0.1:8080/api/v2/torrents/info"}
+deny	1: httpie full url	Bash	{"command":"http GET 127.0.0.1:9696/api/v1/search query==x"}
+deny	1: httpie :port shorthand	Bash	{"command":"http :8080/api/v2/app/version"}
+deny	1: nc host port	Bash	{"command":"nc localhost 9696"}
+deny	1: ncat -z	Bash	{"command":"ncat -z 127.0.0.1 8080"}
+deny	1: curl --url=	Bash	{"command":"curl --url=http://127.0.0.1:8080/api/v2/app/version"}
+deny	1: case-insensitive host	Bash	{"command":"curl HTTP://LOCALHOST:8080/api/v2/app/version"}
+deny	1: /dev/tcp	Bash	{"command":"exec 3<>/dev/tcp/127.0.0.1/8080"}
+allow	1: loopback, other port	Bash	{"command":"curl 127.0.0.1:3000/health"}
+allow	1: port prefix is not a match	Bash	{"command":"curl 127.0.0.1:18080/x"}
+allow	1: port suffix is not a match	Bash	{"command":"curl 127.0.0.1:80801/x"}
+allow	1: other host, same port	Bash	{"command":"curl http://example.invalid:8080/api/v2/app/version"}
+allow	1: nc to another port	Bash	{"command":"nc -z localhost 22"}
+allow	1: echo of a url is not a call	Bash	{"command":"echo 127.0.0.1:8080"}
+# --- wrappers
+deny	wrap: sudo -u value flag	Bash	{"command":"sudo -u nobody curl 127.0.0.1:8080/api/v2/app/version"}
+deny	wrap: timeout -s KILL 5	Bash	{"command":"timeout -s KILL 5 curl 127.0.0.1:9696/api/v1/search"}
+deny	wrap: env assignment	Bash	{"command":"env FOO=1 curl 127.0.0.1:8080/api/v2/app/version"}
+deny	wrap: eval	Bash	{"command":"eval curl 127.0.0.1:8080/api/v2/app/version"}
+deny	wrap: eval of a quoted string	Bash	{"command":"eval 'curl -s 127.0.0.1:9696/api/v1/search'"}
+deny	wrap: sh -lc	Bash	{"command":"sh -lc 'wget -qO- localhost:9696/api/v1/search'"}
+deny	wrap: nix shell -c	Bash	{"command":"nix shell nixpkgs#curl -c curl 127.0.0.1:8080/api/v2/app/version"}
+deny	wrap: nix develop -c bash -c	Bash	{"command":"nix develop -c bash -c \"curl 127.0.0.1:8080/api/v2/app/version\""}
+deny	wrap: nix run -- args	Bash	{"command":"nix run nixpkgs#curl -- 127.0.0.1:8080/api/v2/app/version"}
+deny	wrap: nix-shell --run	Bash	{"command":"nix-shell -p curl --run 'curl 127.0.0.1:9696/api/v1/search'"}
+deny	wrap: command substitution	Bash	{"command":"echo $(curl -s 127.0.0.1:8080/api/v2/app/version)"}
+deny	wrap: VAR= prefix	Bash	{"command":"NO_PROXY=* curl 127.0.0.1:8080/api/v2/app/version"}
+deny	wrap: quoted substitution	Bash	{"command":"echo \"$(curl -s 127.0.0.1:8080/api/v2/app/version)\""}
+deny	wrap: quoted substitution in an assignment	Bash	{"command":"V=\"$(curl -s localhost:9696/api/v1/search)\"; echo \"$V\""}
+deny	wrap: backticks	Bash	{"command":"echo `curl 127.0.0.1:8080/x`"}
+deny	wrap: quoted backticks	Bash	{"command":"echo \"`curl 127.0.0.1:8080/x`\""}
+deny	wrap: redirect onto the ini inside a quoted substitution	Bash	{"command":"echo \"$(echo x > ~/.config/qBittorrent/qBittorrent.ini)\""}
+ask	wrap: remove inside a quoted substitution	Bash	{"command":"echo \"$(torrent-ops remove abcd1234)\""}
+allow	wrap: harmless quoted substitution	Bash	{"command":"echo \"$(date) 127.0.0.1:8080\""}
+deny	wrap: heredoc into bash	Bash	{"command":"bash <<'EOF'\ncurl 127.0.0.1:8080/api/v2/app/version\nEOF"}
+deny	wrap: heredoc into sudo sh	Bash	{"command":"sudo sh <<EOF\nwget -qO- localhost:9696/api/v1/search\nEOF"}
+allow	wrap: heredoc into cat is data	Bash	{"command":"cat > /tmp/notes.txt <<'EOF'\ncurl 127.0.0.1:8080/api/v2/app/version\nEOF"}
+# --- segment-by-segment exemption, deny beats ask
+deny	seg: torrent-ops then curl (;)	Bash	{"command":"torrent-ops status; curl 127.0.0.1:8080/api/v2/app/version"}
+deny	seg: torrent-ops then curl (&&)	Bash	{"command":"torrent-ops status && curl 127.0.0.1:8080/api/v2/app/version"}
+deny	seg: remove then curl	Bash	{"command":"torrent-ops remove abcd1234; curl 127.0.0.1:8080/api/v2/app/version"}
+deny	seg: torrent-ops output onto the ini	Bash	{"command":"torrent-ops status > ~/.config/qBittorrent/qBittorrent.ini"}
+allow	seg: torrent-ops piped to jq	Bash	{"command":"torrent-ops list --json | jq '.total'"}
+# --- remove asks, by basename
+ask	ask: plugin-root launcher	Bash	{"command":"\"${CLAUDE_PLUGIN_ROOT}/scripts/torrent-ops\" remove abcd1234"}
+ask	ask: absolute path	Bash	{"command":"/abs/path/scripts/torrent-ops remove abcd1234 ef567890"}
+ask	ask: through bash -c	Bash	{"command":"bash -c 'torrent-ops remove abcd1234'"}
+allow	ask: pause is a plain verb	Bash	{"command":"torrent-ops pause abcd1234"}
+allow	ask: search is a plain verb	Bash	{"command":"torrent-ops search 'debian netinst'"}
+allow	ask: remove as a search term is not the verb	Bash	{"command":"torrent-ops search remove"}
+allow	ask: another tool's remove	Bash	{"command":"brew remove foo"}
+# --- 2. initialize.json anywhere, any host
+deny	2: initialize.json other host	Bash	{"command":"curl http://nas.example.invalid:9696/initialize.json"}
+deny	2: initialize.json via python	Bash	{"command":"python3 -c 'import urllib.request as u; u.urlopen(\"http://127.0.0.1:9696/initialize.json\")'"}
+deny	2: initialize.json via heredoc	Bash	{"command":"python3 - <<'PY'\nimport urllib.request as u\nu.urlopen('http://h.example.invalid/initialize.json')\nPY"}
+# --- 3. setPreferences, Prowlarr config/host write
+deny	3: setPreferences other host	Bash	{"command":"curl -X POST http://nas.example.invalid:8080/api/v2/app/setPreferences"}
+deny	3: config/host PUT	Bash	{"command":"curl -X PUT -H 'X-Api-Key: k' http://nas.example.invalid:9696/api/v1/config/host -d @host.json"}
+deny	3: config/host --data	Bash	{"command":"curl --data-binary @h.json http://nas.example.invalid/api/v1/config/host"}
+deny	3: config/host httpie PUT	Bash	{"command":"http PUT nas.example.invalid:9696/api/v1/config/host bindAddress=0.0.0.0"}
+allow	3: config/host read elsewhere	Bash	{"command":"curl http://nas.example.invalid:9696/api/v1/config/host"}
+# --- 4. the ini file
+deny	4: Write absolute	Write	{"file_path":"@HOME@/.config/qBittorrent/qBittorrent.ini","content":"[x]"}
+deny	4: MultiEdit	MultiEdit	{"file_path":"@HOME@/.config/qBittorrent/qBittorrent.ini","edits":[{"old_string":"a","new_string":"b"}]}
+deny	4: Edit with dot segments	Edit	{"file_path":"@HOME@/.config/qBittorrent/../qBittorrent/qBittorrent.ini","old_string":"a","new_string":"b"}
+deny	4: >> $HOME	Bash	{"command":"echo x >> $HOME/.config/qBittorrent/qBittorrent.ini"}
+deny	4: tee ${HOME}	Bash	{"command":"printf x | tee -a \"${HOME}/.config/qBittorrent/qBittorrent.ini\""}
+deny	4: sed -i	Bash	{"command":"sed -i '' 's/LocalHostAuth=false/LocalHostAuth=true/' ~/.config/qBittorrent/qBittorrent.ini"}
+deny	4: cp onto	Bash	{"command":"cp /tmp/q.ini ~/.config/qBittorrent/qBittorrent.ini"}
+deny	4: mv onto	Bash	{"command":"mv /tmp/q.ini @HOME@/.config/qBittorrent/qBittorrent.ini"}
+allow	4: cat the ini	Bash	{"command":"cat ~/.config/qBittorrent/qBittorrent.ini"}
+allow	4: cp the ini out	Bash	{"command":"cp ~/.config/qBittorrent/qBittorrent.ini /tmp/bk.ini"}
+allow	4: Write elsewhere	Write	{"file_path":"@HOME@/.config/qBittorrent/notes.txt","content":"x"}
+allow	4: Read is not matched	Read	{"file_path":"@HOME@/.config/qBittorrent/qBittorrent.ini"}
+# --- review round 1: shell keywords hide the command word
+deny	kw: if/then	Bash	{"command":"if true; then curl 127.0.0.1:8080/x; fi"}
+deny	kw: for/do	Bash	{"command":"for i in 1; do curl 127.0.0.1:8080/x; done"}
+deny	kw: while/do	Bash	{"command":"while true; do curl 127.0.0.1:8080/x; done"}
+deny	kw: until/do	Bash	{"command":"until false; do wget -qO- localhost:9696/api/v1/search; done"}
+deny	kw: else	Bash	{"command":"if false; then :; else curl 127.0.0.1:8080/x; fi"}
+deny	kw: brace group	Bash	{"command":"{ curl 127.0.0.1:8080/x; }"}
+deny	kw: subshell	Bash	{"command":"( curl 127.0.0.1:8080/x )"}
+deny	kw: bang	Bash	{"command":"! curl 127.0.0.1:8080/x"}
+deny	kw: case clause	Bash	{"command":"case x in x) curl 127.0.0.1:8080/x;; esac"}
+ask	kw: remove inside if	Bash	{"command":"if true; then torrent-ops remove abcd1234; fi"}
+# --- review round 1: R23, posture terms only in a network client or a URL
+allow	R23: grep for setPreferences	Bash	{"command":"grep -rn setPreferences plugins/"}
+allow	R23: commit message naming initialize.json	Bash	{"command":"git commit -m 'guard: deny initialize.json'"}
+allow	R23: torrent-ops search initialize.json	Bash	{"command":"torrent-ops search initialize.json"}
+allow	R23: cat a file named setPreferences	Bash	{"command":"cat notes/setPreferences.md"}
+deny	R23: curl with a bare path	Bash	{"command":"curl -s nas.example.invalid/initialize.json"}
+deny	R23: wget setPreferences	Bash	{"command":"wget --post-data x http://nas.example.invalid:8080/api/v2/app/setPreferences"}
+deny	R23: URL in any word	Bash	{"command":"open http://nas.example.invalid:9696/initialize.json"}
+# --- review round 1: pipe and here-string into a shell
+deny	pipe: echo into bash	Bash	{"command":"echo 'curl 127.0.0.1:8080/x' | bash"}
+deny	pipe: printf into sh -s	Bash	{"command":"printf 'curl 127.0.0.1:9696/api/v1/search' | sh -s"}
+deny	pipe: posture term into a shell	Bash	{"command":"echo 'wget -qO- h.example.invalid/initialize.json' | sh"}
+deny	pipe: through sudo	Bash	{"command":"echo 'curl localhost:8080/x' | sudo bash"}
+allow	pipe: harmless text into a shell	Bash	{"command":"echo 'echo hi' | bash"}
+allow	pipe: url piped to a non-shell	Bash	{"command":"echo 127.0.0.1:8080 | pbcopy"}
+deny	herestring: bash <<<	Bash	{"command":"bash <<< 'curl 127.0.0.1:8080/x'"}
+deny	herestring: sh <<< with flags	Bash	{"command":"sh -e <<< \"wget -qO- localhost:9696/api/v1/search\""}
+allow	herestring: harmless	Bash	{"command":"bash <<< 'echo hi'"}
+# --- review round 1: R24, interpreter running the launcher or cli.mjs
+ask	R24: sh launcher remove	Bash	{"command":"sh /p/scripts/torrent-ops remove abcd1234"}
+ask	R24: bash -x torrent-ops remove	Bash	{"command":"bash -x torrent-ops remove abcd1234"}
+ask	R24: zsh plugin-root launcher	Bash	{"command":"zsh \"${CLAUDE_PLUGIN_ROOT}/scripts/torrent-ops\" remove abcd1234"}
+ask	R24: node cli.mjs remove	Bash	{"command":"node /p/lib/cli.mjs remove abcd1234"}
+ask	R24: node flags cli.mjs remove	Bash	{"command":"node --no-warnings /p/lib/cli.mjs remove abcd1234"}
+allow	R24: sh launcher status	Bash	{"command":"sh /p/scripts/torrent-ops status"}
+allow	R24: node cli.mjs list	Bash	{"command":"node /p/lib/cli.mjs list --json"}
+# --- review round 1: minors
+deny	loopback: 127.1	Bash	{"command":"curl 127.1:8080/api/v2/app/version"}
+deny	loopback: 127.0.1.1	Bash	{"command":"curl http://127.0.1.1:9696/x"}
+deny	loopback: trailing-dot localhost	Bash	{"command":"curl http://localhost.:8080/x"}
+deny	loopback: ::ffff:127.0.0.1	Bash	{"command":"curl 'http://[::ffff:127.0.0.1]:8080/x'"}
+deny	wrap: bash -c --	Bash	{"command":"bash -c -- 'curl 127.0.0.1:8080/x'"}
+deny	wrap: watch	Bash	{"command":"watch -n1 curl 127.0.0.1:8080/x"}
+deny	wrap: arch	Bash	{"command":"arch -arm64 curl 127.0.0.1:8080/x"}
+deny	wrap: caffeinate	Bash	{"command":"caffeinate -i curl 127.0.0.1:8080/x"}
+deny	wrap: busybox wget	Bash	{"command":"busybox wget 127.0.0.1:8080/x"}
+deny	wrap: nix global value flag	Bash	{"command":"nix --extra-experimental-features 'nix-command flakes' run nixpkgs#curl -- 127.0.0.1:8080/x"}
+allow	devtcp: rg for the text	Bash	{"command":"rg -n '/dev/tcp/127.0.0.1/8080' docs"}
+deny	devtcp: exec redirect, Prowlarr	Bash	{"command":"exec 3<>/dev/tcp/localhost/9696"}
+deny	devtcp: output redirect	Bash	{"command":"echo x > /dev/tcp/127.0.0.1/8080"}
+deny	ini: cp into the directory	Bash	{"command":"cp /tmp/qBittorrent.ini ~/.config/qBittorrent/"}
+deny	ini: mv into the directory, no slash	Bash	{"command":"mv /tmp/qBittorrent.ini ~/.config/qBittorrent"}
+deny	ini: cp -t directory	Bash	{"command":"cp -t ~/.config/qBittorrent /tmp/qBittorrent.ini"}
+allow	ini: cp another file into the directory	Bash	{"command":"cp /tmp/notes.txt ~/.config/qBittorrent/"}
+deny	ini: sed --in-place	Bash	{"command":"sed --in-place 's/a/b/' ~/.config/qBittorrent/qBittorrent.ini"}
+# --- stranger smoke inputs
+allow	smoke: ls	Bash	{"command":"ls -la"}
+allow	smoke: git status	Bash	{"command":"git status"}
+allow	smoke: npm test	Bash	{"command":"npm test"}
+allow	smoke: python -c	Bash	{"command":"python3 -c 'print(1)'"}
+deny	host: decimal 2130706433	Bash	{"command":"curl 2130706433:8080/api/v2/app/version"}
+deny	host: hex 0x7f000001	Bash	{"command":"curl http://0x7f000001:8080/api/v2/app/version"}
+deny	host: short 0	Bash	{"command":"curl http://0:8080/api/v2/app/version"}
+deny	host: expanded IPv6 loopback	Bash	{"command":"curl http://[0:0:0:0:0:0:0:1]:8080/api/v2/app/version"}
+deny	v2: curl Radarr API	Bash	{"command":"curl -s http://127.0.0.1:7878/api/v3/movie"}
+deny	v2: wget Sonarr API	Bash	{"command":"wget -qO- localhost:8989/api/v3/series"}
+deny	v2: httpie Jackett	Bash	{"command":"http GET 127.0.0.1:9117/api/v2.0/indexers"}
+deny	v2: nc Radarr port	Bash	{"command":"nc 127.0.0.1 7878"}
+deny	v2: bash -c curl Sonarr	Bash	{"command":"bash -c 'curl [::1]:8989/api/v3/queue'"}
+deny	v2: redirect onto Radarr config.xml	Bash	{"command":"echo x > ~/.local/state/radarr/config.xml"}
+deny	v2: sed -i on Sonarr config.xml	Bash	{"command":"sed -i '' s/a/b/ @HOME@/.local/state/sonarr/config.xml"}
+deny	v2: Write Jackett ServerConfig.json	Write	{"file_path":"@HOME@/.local/state/jackett/ServerConfig.json","content":"{}"}
+deny	v2: Edit Radarr config.xml	Edit	{"file_path":"~/.local/state/radarr/config.xml","old_string":"a","new_string":"b"}
+deny	v2: tee onto Jackett config	Bash	{"command":"echo {} | tee ~/.local/state/jackett/ServerConfig.json"}
+allow	v2: reading Radarr config.xml is not a write	Bash	{"command":"cat ~/.local/state/radarr/config.xml | wc -l"}
+allow	v2: other loopback port	Bash	{"command":"curl -s http://127.0.0.1:3000/health"}
+allow	v2: torrent-ops library	Bash	{"command":"torrent-ops library --json"}
+allow	v2: Write a sibling of the Radarr config	Write	{"file_path":"@HOME@/.local/state/radarr/notes.txt","content":"x"}

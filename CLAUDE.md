@@ -17,8 +17,12 @@ cannot learn from the code. README.md says what the repository is.
 
 - `homeModules.server` and `homeModules.client` are plain paths and build from the consumer's
   `pkgs`. A module never reaches into its consumer: what it cannot know is an option with no
-  default (`pingKeyWrapper`, `library.trashGuides`, `client.pluginDir`), which the checks set as
-  fixtures.
+  default (`pingKeyWrapper`, `library.trashGuides`), which the checks set as fixtures.
+  `client.pluginDir` defaults to this flake's own plugin tree (`packages/marketplace.nix`).
+- `plugins/torrent-ops/` vendors `lib/config.js`, `scripts/shell-split.js` and
+  `scripts/settings-doc.js` from kattakath/plugin-lib: change them there, then
+  `nix flake update plugin-lib` and copy (`plugin-lib-parity`). Bump the plugin's version on
+  every plugin change.
 - The ping key reaches only `PING_KEY`, through `pingKeyWrapper`: never argv, a file, a log or
   the store.
 - The app version assertions in `modules/home/server.nix` pin what `torrent-leak-proof`

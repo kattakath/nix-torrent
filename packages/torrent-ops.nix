@@ -1,7 +1,7 @@
 # `torrent-ops` on the user PATH: a thin WRAPPER around the plugin's own launcher
-# (one source: the kattakath/skills plugin; nothing is copied or re-implemented).
-# Same shape and reasons as opera-bookmarks.nix: the plugin's scripts/ is on PATH only INSIDE
-# Claude Code sessions, so a shell or LaunchAgent caller needs this. checks.<system>.torrent-ops-on-path
+# (one source: this flake's plugins/torrent-ops; nothing is copied or re-implemented).
+# The plugin's scripts/ is on PATH only INSIDE Claude Code sessions, so a shell or LaunchAgent
+# caller needs this. checks.<system>.torrent-ops-on-path
 # keeps it from regressing silently.
 #
 # ONE VERSION CHANNEL: it runs the plugin tree at `src`, a build-time store path

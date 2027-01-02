@@ -14,6 +14,13 @@
       url = "github:TRaSH-Guides/Guides";
       flake = false;
     };
+    # The fleet's shared plugin code, which plugins/torrent-ops carries as vendored copies: a
+    # plugin installs as its own subtree and cannot import a sibling. Unpinned, like nix-apify's
+    # copy of this input: checks.plugin-lib-parity holds the copies byte-identical to the locked rev.
+    plugin-lib = {
+      url = "github:kattakath/plugin-lib";
+      inputs.repo-kit.follows = "repo-kit";
+    };
   };
 
   outputs =
@@ -64,8 +71,9 @@
         };
 
         perSystem =
-          { pkgs, ... }:
+          { pkgs, system, ... }:
           let
+            marketplace = pkgs.callPackage ./packages/marketplace.nix { };
             py =
               name: args:
               pkgs.runCommand name { nativeBuildInputs = [ pkgs.python3 ]; } ''
@@ -82,8 +90,17 @@
               server = ./modules/home/server.nix;
               client = ./modules/home/client.nix;
             };
+            torrentOps = import ./checks/torrent-ops.nix {
+              inherit lib pkgs marketplace;
+              pluginLib = inputs.plugin-lib.packages.${system}.default;
+              inherit (evalChecks) onHome;
+            };
           in
           {
+            # The lego's Claude Code marketplace (torrent-ops), which a consumer registers as the
+            # `nix-torrent` marketplace source (the name .claude-plugin/marketplace.json declares).
+            packages.marketplace = marketplace;
+
             repoKit = {
               devPackages = [ pkgs.git ];
               requiredBins = [ "git" ];
@@ -93,12 +110,18 @@
               # The scripts' own tests, as nix-config ran them before the lift.
               torrent-policy-render = py "torrent-policy-render" "${./packages/torrent-policy-render-test.py} ${./packages/torrent-policy-render.py}";
               torrent-library-setup = py "torrent-library-setup" "${./packages/torrent-library-setup-test.py} ${./packages/torrent-library-setup.py} ${./packages/torrent-stack-check.py}";
+              # The torrent-ops plugin (checks/torrent-ops.nix says what each one holds).
+              torrent-ops-cases = torrentOps.cases;
+              torrent-ops-on-path = torrentOps.on-path;
+              inherit (torrentOps) plugin-lib-parity;
             }
             # The roles are launchd agents: macOS only. Their assertions run at evaluation, so
             # CI's all-systems evaluation covers them on linux runners.
             // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
               torrent-module = evalChecks.module;
               torrent-off-switch = evalChecks.offSwitch;
+              # The client role's seed only exists on darwin.
+              torrent-ops-schema-parity = torrentOps.schema-parity;
             };
           };
       }

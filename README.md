@@ -9,6 +9,8 @@ all torrent traffic leaves through one SOCKS5-with-UDP lane (for example an
   agent (with a healthchecks.io heartbeat), and the library apps with offline TRaSH profiles.
 - **client** (`services.torrent.client`): the `torrent-ops` CLI on PATH and its seeded config.
 - The roles are independent: a client alone runs no agent.
+- **The `torrent-ops` Claude Code plugin** lives in `plugins/torrent-ops/` (its CLI, guard hook
+  and skills), published as the `nix-torrent` marketplace (`packages.<system>.marketplace`).
 
 ## Use it
 
@@ -30,11 +32,12 @@ services.torrent.server = {
   pingKeyWrapper = "/path/to/secret exec PING_KEY=<keychain-item> --";
   library = { enable = true; trashGuides = "${inputs.trash-guides}"; };
 };
-services.torrent.client = {
-  enable = true;
-  pluginDir = "<a checkout of the torrent-ops Claude Code plugin>";
-};
+services.torrent.client.enable = true;   # pluginDir defaults to this flake's plugins/torrent-ops
 ```
+
+For Claude Code, register `"${inputs.nix-torrent.packages.${system}.marketplace}"` as a
+marketplace (its name is `nix-torrent`) and enable `torrent-ops@nix-torrent`. With your nixpkgs
+followed, it is the same store path the CLI runs, so the CLI, guard and skills are one rev.
 
 - **Host pkgs.** The modules build from your `pkgs`. This flake's own nixpkgs only builds its
   checks.
