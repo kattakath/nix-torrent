@@ -659,14 +659,19 @@ in
     (lib.mkIf (cfg.enable && cfg.library.enable && pkgs.stdenv.hostPlatform.isDarwin) {
       assertions = [
         {
-          # torrent-leak-proof measured each of these versions CLEAN (spike 2026-12-31). A bump
-          # may add a startup call: re-run it before changing a pin.
+          # torrent-leak-proof measured each of these versions CLEAN (spike 2026-12-31; Jackett
+          # 0.25.143 over a cold start, 2027-01-02). A bump may add a startup call: re-run it
+          # before changing a pin. Jackett accepts both measured versions so a consumer can take
+          # this lego before its own nixpkgs bump; drop 0.25.72 once no consumer still has it.
           assertion =
             pkgs.radarr.version == "7.0.3.10918"
             && pkgs.sonarr.version == "5.0.0.2997"
-            && pkgs.jackett.version == "0.25.72"
+            && lib.elem pkgs.jackett.version [
+              "0.25.72"
+              "0.25.143"
+            ]
             && pkgs.recyclarr.version == "8.8.1";
-          message = "services.torrent.server.library: radarr/sonarr/jackett/recyclarr are not the 7.0.3.10918 / 5.0.0.2997 / 0.25.72 / 8.8.1 that torrent-leak-proof measured. Re-run it over a cold start before changing these pins (nix-torrent modules/home/server.nix).";
+          message = "services.torrent.server.library: radarr/sonarr/jackett/recyclarr are not the 7.0.3.10918 / 5.0.0.2997 / 0.25.72 or 0.25.143 / 8.8.1 that torrent-leak-proof measured. Re-run it over a cold start before changing these pins (nix-torrent modules/home/server.nix).";
         }
         {
           assertion = trash-guides != null;
