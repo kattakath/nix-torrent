@@ -36,7 +36,7 @@ let
   measured = pkgs.extend (
     _: prev: {
       jackett = prev.jackett.overrideAttrs (_: {
-        version = "0.25.72";
+        version = "0.25.143";
         __intentionallyOverridingVersion = true;
       });
     }
