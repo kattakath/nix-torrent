@@ -117,6 +117,13 @@
               torrent-ops-on-path = torrentOps.on-path;
               inherit (torrentOps) plugin-lib-parity;
             }
+            # plugin-lib's shared marketplace checks: agent-description size, requires-fleet,
+            # hook matcher names (plugin-shape), and every declared dependency met in-tree at a
+            # version its range accepts (plugin-deps; torrent-ops declares none today).
+            // inputs.plugin-lib.lib.pluginChecks {
+              inherit pkgs;
+              root = marketplace;
+            }
             # The roles are launchd agents: macOS only. Their assertions run at evaluation, so
             # CI's all-systems evaluation covers them on linux runners.
             // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {

@@ -91,11 +91,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798761173,
-        "narHash": "sha256-cdJpieR886ugUDA9aKzQpTQ80XHB3Ms5ModiJQEmwRU=",
+        "lastModified": 1798871732,
+        "narHash": "sha256-zV7jNUBRhx37yPXhCMKhZtFVdjjwt+LO9+S7n7ssG7c=",
         "owner": "kattakath",
         "repo": "plugin-lib",
-        "rev": "aaaf75a2248a1866e44e5a41c8c3ce30950d0773",
+        "rev": "30d307e06aaad8ff802f223473d691057849a7c5",
         "type": "github"
       },
       "original": {
